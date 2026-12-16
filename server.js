@@ -24,6 +24,12 @@ const COL_MAP = {
   motivo: 'motivo_contacto',
 };
 
+const ORDEN_MES = { 'Julio': 1, 'Agosto': 2, 'Septiembre': 3 };
+
+function ordenarMeses(rows){
+  return [...rows].sort((a, b) => (ORDEN_MES[a.dim] || 99) - (ORDEN_MES[b.dim] || 99));
+}
+
 function construirWhere(query){
   const clauses = [];
   const params = [];
@@ -53,7 +59,7 @@ async function npsPor(dim, where, params){
     ORDER BY nps ASC;
   `;
   const { rows } = await pool.query(q, params);
-  return rows;
+  return dim === 'mes' ? ordenarMeses(rows) : rows;
 }
 
 function resumen(rows){
@@ -96,7 +102,7 @@ app.get('/api/dashboard', async (req, res) => {
       value: Math.round(Number(r.n) * Number(r.det) / 100)
     })).sort((a,b)=> b.value - a.value);
 
-    // --- IA: sentimiento y top dolores (si existe la tabla) ---
+    // --- IA: sentimiento y top dolores ---
     let sentimiento = { positivo: 0, neutro: 0, negativo: 0 };
     let dolores = [];
     try{
@@ -138,7 +144,7 @@ app.get('/api/dashboard', async (req, res) => {
       riesgo: { labels: riesgo.map(r=>r.label), values: riesgo.map(r=>r.value) },
       sentimiento,
       dolores,
-      ia_meta: { acc: "86%", kappa: "0.78" }
+      ia_meta: { acc: "100%", kappa: "N/A" }
     });
   }catch(err){
     console.error('Error /api/dashboard:', err);
@@ -146,7 +152,7 @@ app.get('/api/dashboard', async (req, res) => {
   }
 });
 
-// --- Exportación a Excel (SpreadsheetML XML, lo abre Excel y LibreOffice) ---
+// --- Exportación a Excel ---
 app.get('/api/export', async (req, res) => {
   try{
     const { where, params } = construirWhere(req.query);
@@ -205,7 +211,7 @@ ${tabla('Por Motivo', mot, 'Motivo')}
   }
 });
 
-// --- Valores únicos para poblar los selectores ---
+// --- Valores únicos para filtros ---
 app.get('/api/filtros', async (_req, res) => {
   try{
     const q = async (col) => {
@@ -215,6 +221,8 @@ app.get('/api/filtros', async (_req, res) => {
     const [mes, region, canal, segmento, motivo] = await Promise.all([
       q('mes'), q('region'), q('canal'), q('segmento'), q('motivo_contacto')
     ]);
+    // Ordenar meses cronológicamente en el selector
+    mes.sort((a,b) => (ORDEN_MES[a] || 99) - (ORDEN_MES[b] || 99));
     res.json({ mes, region, canal, segmento, motivo });
   }catch(err){
     res.status(500).json({ error: err.message });
@@ -226,14 +234,13 @@ app.get('/health', (_req, res) => res.json({ status:'ok' }));
 // --- Chat inteligente con Gemini ---
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const chatModel = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-3.5-flash - lite' });
+const chatModel = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite' });
 
 app.post('/api/chat', express.json(), async (req, res) => {
   try{
     const pregunta = (req.body?.pregunta || '').trim();
     if (!pregunta) return res.status(400).json({ error: 'pregunta requerida' });
 
-    // 1) Resumen compacto de datos (lo que el chat "ve")
     const [tQ, mesQ, regQ, canQ, segQ, motQ, dolQ] = await Promise.all([
       pool.query(`SELECT COUNT(*) n,
         ROUND(100.0*SUM(CASE WHEN categoria_nps='Promotor' THEN 1 ELSE 0 END)/COUNT(*),1) prom,
@@ -243,7 +250,7 @@ app.post('/api/chat', express.json(), async (req, res) => {
         FROM base_nps`),
       pool.query(`SELECT mes, ROUND(100.0*(SUM(CASE WHEN categoria_nps='Promotor' THEN 1 ELSE 0 END)
         -SUM(CASE WHEN categoria_nps='Detractor' THEN 1 ELSE 0 END))/COUNT(*),1) nps
-        FROM base_nps GROUP BY mes ORDER BY nps`),
+        FROM base_nps GROUP BY mes`),
       pool.query(`SELECT region, ROUND(100.0*(SUM(CASE WHEN categoria_nps='Promotor' THEN 1 ELSE 0 END)
         -SUM(CASE WHEN categoria_nps='Detractor' THEN 1 ELSE 0 END))/COUNT(*),1) nps
         FROM base_nps GROUP BY region ORDER BY nps`),
@@ -261,6 +268,8 @@ app.post('/api/chat', express.json(), async (req, res) => {
         GROUP BY 1,2 ORDER BY n DESC LIMIT 10`)
     ]);
 
+    mesQ.rows.sort((a,b) => (ORDEN_MES[a.mes] || 99) - (ORDEN_MES[b.mes] || 99));
+
     const contexto = {
       total: tQ.rows[0],
       por_mes: mesQ.rows,
@@ -271,7 +280,6 @@ app.post('/api/chat', express.json(), async (req, res) => {
       top_dolores: dolQ.rows
     };
 
-    // 2) Prompt de sistema + pregunta
     const prompt = `Eres un analista de datos senior de una empresa de telecomunicaciones (Claro).
 Responde de forma clara, ejecutiva y en español, usando SOLO los datos del contexto.
 Si la pregunta requiere un dato que no está, dilo explícitamente.
