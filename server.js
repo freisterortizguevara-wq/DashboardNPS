@@ -144,7 +144,7 @@ app.get('/api/dashboard', async (req, res) => {
       riesgo: { labels: riesgo.map(r=>r.label), values: riesgo.map(r=>r.value) },
       sentimiento,
       dolores,
-      ia_meta: { acc: "100%", kappa: "N/A" }
+      ia_meta: { acc: "100% (n=60)", kappa: "N/A" }
     });
   }catch(err){
     console.error('Error /api/dashboard:', err);
