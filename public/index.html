@@ -22,11 +22,31 @@
 </header>
 
 <section class="filtros-bar">
-  <div class="filtro"><label>Mes</label><select id="f-mes"></select></div>
-  <div class="filtro"><label>Región</label><select id="f-region"></select></div>
-  <div class="filtro"><label>Canal</label><select id="f-canal"></select></div>
-  <div class="filtro"><label>Segmento</label><select id="f-segmento"></select></div>
-  <div class="filtro"><label>Motivo</label><select id="f-motivo"></select></div>
+  <div class="filtro multi" id="multi-mes">
+    <label>Mes</label>
+    <button class="multi-toggle" data-target="mes">Todos ▾</button>
+    <div class="multi-panel" id="panel-mes"></div>
+  </div>
+  <div class="filtro multi" id="multi-region">
+    <label>Región</label>
+    <button class="multi-toggle" data-target="region">Todos ▾</button>
+    <div class="multi-panel" id="panel-region"></div>
+  </div>
+  <div class="filtro multi" id="multi-canal">
+    <label>Canal</label>
+    <button class="multi-toggle" data-target="canal">Todos ▾</button>
+    <div class="multi-panel" id="panel-canal"></div>
+  </div>
+  <div class="filtro multi" id="multi-segmento">
+    <label>Segmento</label>
+    <button class="multi-toggle" data-target="segmento">Todos ▾</button>
+    <div class="multi-panel" id="panel-segmento"></div>
+  </div>
+  <div class="filtro multi" id="multi-motivo">
+    <label>Motivo</label>
+    <button class="multi-toggle" data-target="motivo">Todos ▾</button>
+    <div class="multi-panel" id="panel-motivo"></div>
+  </div>
   <div class="acciones">
     <button class="btn primary" id="btn-aplicar">Aplicar filtros</button>
     <button class="btn" id="btn-limpiar">Borrar filtros</button>

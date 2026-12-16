@@ -2,12 +2,22 @@ let charts = {};
 
 const $ = id => document.getElementById(id);
 
+// --- MULTIFILTRO ---
+const FILTROS = {
+  mes:      { panel:'panel-mes',      toggle:'#multi-mes .multi-toggle' },
+  region:   { panel:'panel-region',   toggle:'#multi-region .multi-toggle' },
+  canal:    { panel:'panel-canal',    toggle:'#multi-canal .multi-toggle' },
+  segmento: { panel:'panel-segmento', toggle:'#multi-segmento .multi-toggle' },
+  motivo:   { panel:'panel-motivo',   toggle:'#multi-motivo .multi-toggle' },
+};
+
 function qsFiltros(){
-  const map = { mes:'f-mes', region:'f-region', canal:'f-canal', segmento:'f-segmento', motivo:'f-motivo' };
   const p = new URLSearchParams();
-  for (const [k,id] of Object.entries(map)){
-    const v = $(id).value;
-    if (v && v !== 'Todos') p.set(k, v);
+  for (const key of Object.keys(FILTROS)){
+    const panel = document.getElementById(FILTROS[key].panel);
+    if (!panel) continue;
+    const seleccionados = [...panel.querySelectorAll('input:checked')].map(c => c.value);
+    if (seleccionados.length > 0) p.set(key, seleccionados.join(','));
   }
   return p.toString();
 }
@@ -15,16 +25,52 @@ function qsFiltros(){
 async function cargarFiltros(){
   const r = await fetch('/api/filtros');
   const d = await r.json();
-  const llenar = (id, arr) => {
-    const sel = $(id);
-    sel.innerHTML = '<option value="Todos">Todos</option>' +
-      arr.map(v=>`<option value="${v}">${v}</option>`).join('');
+
+  const llenar = (key, arr) => {
+    const panel = document.getElementById(FILTROS[key].panel);
+    if (!panel) return;
+    panel.innerHTML = arr.map(v => `
+      <label><input type="checkbox" value="${v}"> ${v}</label>
+    `).join('');
   };
-  llenar('f-mes', d.mes); llenar('f-region', d.region);
-  llenar('f-canal', d.canal); llenar('f-segmento', d.segmento);
-  llenar('f-motivo', d.motivo);
+
+  llenar('mes', d.mes);
+  llenar('region', d.region);
+  llenar('canal', d.canal);
+  llenar('segmento', d.segmento);
+  llenar('motivo', d.motivo);
+
+  // Abrir/cerrar paneles
+  document.querySelectorAll('.multi-toggle').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      document.querySelectorAll('.multi-panel').forEach(p => {
+        if (p.id !== 'panel-' + btn.dataset.target) p.classList.remove('open');
+      });
+      document.getElementById('panel-' + btn.dataset.target).classList.toggle('open');
+    });
+  });
+
+  // Cerrar al hacer clic fuera
+  document.addEventListener('click', ()=> {
+    document.querySelectorAll('.multi-panel').forEach(p => p.classList.remove('open'));
+  });
+
+  // Actualizar texto del botón toggle
+  document.querySelectorAll('.multi-panel').forEach(panel=>{
+    panel.addEventListener('change', ()=>{
+      const key = panel.id.replace('panel-','');
+      const btn = document.querySelector(`#multi-${key} .multi-toggle`);
+      if (!btn) return;
+      const checks = panel.querySelectorAll('input:checked');
+      if (checks.length === 0) btn.textContent = 'Todos ▾';
+      else if (checks.length === 1) btn.textContent = checks[0].value + ' ▾';
+      else btn.textContent = `${checks.length} seleccionados ▾`;
+    });
+  });
 }
 
+// --- DASHBOARD ---
 async function cargarDashboard(){
   const qs = qsFiltros();
   const r = await fetch('/api/dashboard' + (qs ? '?' + qs : ''));
@@ -150,7 +196,6 @@ function pintarFoco(d){
 let mapa = null;
 let geoLayer = null;
 
-// GeoJSON simplificado de Colombia por regiones (coordenadas aproximadas)
 const REGIONES_GEO = {
   type:"FeatureCollection",
   features:[
@@ -189,7 +234,6 @@ function pintarMapa(porRegion){
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom:19, opacity:0.55
     }).addTo(mapa);
-    // Ajustar borde de Colombia
     mapa.fitBounds([[ -4.5, -79.5 ],[ 13.5, -66.5 ]]);
   }
 
@@ -208,11 +252,16 @@ function pintarMapa(porRegion){
       const nps = datos[nombre] ?? 0;
       layer.bindTooltip(`<b>${nombre}</b><br>NPS: ${nps}`, {sticky:true, direction:'top'});
       layer.on('click', ()=>{
-        $('f-region').value = nombre;
+        // Al hacer clic en una región, marcar solo esa región en el multifiltro
+        const panel = document.getElementById(FILTROS.region.panel);
+        if (panel){
+          panel.querySelectorAll('input').forEach(cb => cb.checked = (cb.value === nombre));
+          const btn = document.querySelector(FILTROS.region.toggle);
+          if (btn) btn.textContent = nombre + ' ▾';
+        }
         cargarDashboard();
       });
       layer.on('add', ()=>{
-        // label fijo en el centro
         const center = layer.getBounds().getCenter();
         L.marker(center, {
           icon: L.divIcon({
@@ -247,23 +296,10 @@ function pintarIA(d){
     tr.innerHTML = `<td>${x.categoria}</td><td>${x.subcategoria}</td><td>${x.n}</td><td><em>"${x.ejemplo}"</em></td>`;
     tb.appendChild(tr);
   });
+  document.getElementById('ia-acc').textContent = (d.ia_meta && d.ia_meta.acc) || '—';
+  document.getElementById('ia-kappa').textContent = (d.ia_meta && d.ia_meta.kappa) || '—';
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-  await cargarFiltros();
-  await cargarDashboard();
-  $('fecha-act').textContent = new Date().toLocaleDateString('es-CO');
-
-  $('btn-aplicar').onclick = cargarDashboard;
-  $('btn-limpiar').onclick = async ()=>{
-    ['f-mes','f-region','f-canal','f-segmento','f-motivo'].forEach(id => $(id).value='Todos');
-    await cargarDashboard();
-  };
-  $('btn-export').onclick = ()=>{
-    const qs = qsFiltros();
-    window.location.href = '/api/export' + (qs ? '?' + qs : '');
-  };
-});
 /* --- Chat widget --- */
 function initChat(){
   const toggle = $('chat-toggle');
@@ -310,8 +346,21 @@ function initChat(){
   };
 }
 
-// Llamar initChat dentro del DOMContentLoaded
 document.addEventListener('DOMContentLoaded', async () => {
-  // ... código previo ...
+  await cargarFiltros();
+  await cargarDashboard();
+  $('fecha-act').textContent = new Date().toLocaleDateString('es-CO');
+
+  $('btn-aplicar').onclick = cargarDashboard;
+  $('btn-limpiar').onclick = async ()=>{
+    document.querySelectorAll('.multi-panel input:checked').forEach(c => c.checked = false);
+    document.querySelectorAll('.multi-toggle').forEach(b => b.textContent = 'Todos ▾');
+    await cargarDashboard();
+  };
+  $('btn-export').onclick = ()=>{
+    const qs = qsFiltros();
+    window.location.href = '/api/export' + (qs ? '?' + qs : '');
+  };
+
   initChat();
 });

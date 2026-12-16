@@ -85,3 +85,23 @@ body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,#1b2a4a 0%,var
 .chat-form{display:flex;gap:6px;padding:10px;border-top:1px solid var(--border);background:var(--panel-2)}
 .chat-form input{flex:1;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:12.5px}
 .chat-form button{background:linear-gradient(135deg,#4da3ff,#7b5cff);border:none;border-radius:8px;padding:8px 12px;color:#fff;font-weight:600;cursor:pointer}
+
+.filtro.multi{position:relative}
+.multi-toggle{
+  background:var(--panel-2);color:var(--text);border:1px solid var(--border);
+  border-radius:8px;padding:7px 10px;font-size:12px;cursor:pointer;min-width:130px;
+  text-align:left;
+}
+.multi-panel{
+  display:none;position:absolute;top:100%;left:0;z-index:100;
+  background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:8px;min-width:200px;max-height:240px;overflow-y:auto;
+  box-shadow:0 8px 24px rgba(0,0,0,.4);margin-top:4px;
+}
+.multi-panel.open{display:block}
+.multi-panel label{
+  display:flex;align-items:center;gap:8px;padding:4px 6px;
+  font-size:12px;color:var(--text);cursor:pointer;border-radius:6px;
+}
+.multi-panel label:hover{background:var(--panel-2)}
+.multi-panel input[type=checkbox]{accent-color:var(--accent)}

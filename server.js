@@ -37,8 +37,14 @@ function construirWhere(query){
   for (const [k, col] of Object.entries(COL_MAP)){
     const v = query[k];
     if (v && v !== 'Todos'){
-      clauses.push(`${col} = $${i++}`);
-      params.push(v);
+      const valores = String(v).split(',').map(s=>s.trim()).filter(Boolean);
+      if (valores.length === 1){
+        clauses.push(`${col} = $${i++}`);
+        params.push(valores[0]);
+      } else if (valores.length > 1){
+        clauses.push(`${col} = ANY($${i++})`);
+        params.push(valores);
+      }
     }
   }
   return { where: clauses.length ? 'WHERE ' + clauses.join(' AND ') : '', params };
