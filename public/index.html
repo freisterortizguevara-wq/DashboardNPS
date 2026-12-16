@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NPS Transaccional Q3 2026 · Claro</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">C</div>
+    <div>
+      <h1>NPS Transaccional · Q3 2026</h1>
+      <p class="sub">Claro · Experiencia del Cliente</p>
+    </div>
+  </div>
+</header>
+
+<section class="filtros-bar">
+  <div class="filtro"><label>Mes</label><select id="f-mes"></select></div>
+  <div class="filtro"><label>Región</label><select id="f-region"></select></div>
+  <div class="filtro"><label>Canal</label><select id="f-canal"></select></div>
+  <div class="filtro"><label>Segmento</label><select id="f-segmento"></select></div>
+  <div class="filtro"><label>Motivo</label><select id="f-motivo"></select></div>
+  <div class="acciones">
+    <button class="btn primary" id="btn-aplicar">Aplicar filtros</button>
+    <button class="btn" id="btn-limpiar">Borrar filtros</button>
+    <button class="btn excel" id="btn-export">⬇ Exportar Excel</button>
+  </div>
+</section>
+
+<section class="kpis">
+  <div class="kpi-card big"><span class="kpi-label">NPS Total</span><span class="kpi-value" id="kpi-nps">—</span></div>
+  <div class="kpi-card"><span class="kpi-label">Promotores</span><span class="kpi-value green" id="kpi-prom">—</span></div>
+  <div class="kpi-card"><span class="kpi-label">Pasivos</span><span class="kpi-value amber" id="kpi-pas">—</span></div>
+  <div class="kpi-card"><span class="kpi-label">Detractores</span><span class="kpi-value red" id="kpi-det">—</span></div>
+  <div class="kpi-card"><span class="kpi-label">Encuestas</span><span class="kpi-value" id="kpi-n">—</span></div>
+</section>
+
+<section class="grid-map">
+  <div class="card map-card">
+    <div class="card-head"><h2>🗺️ Mapa de Colombia · NPS por Región</h2><span class="hint">Click en región para filtrar</span></div>
+    <div id="mapa-colombia"></div>
+  </div>
+  <div class="card side-card">
+    <div class="card-head"><h2>NPS por Región</h2></div>
+    <div class="chart-wrap small"><canvas id="chartRegion"></canvas></div>
+    <table id="tablaRegion" class="table compact">
+      <thead><tr><th>Región</th><th>NPS</th><th>Prom%</th><th>Det%</th><th>n</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="grid-4">
+  <div class="card">
+    <div class="card-head"><h2>Evolución NPS</h2></div>
+    <div class="chart-wrap"><canvas id="chartEvolucion"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Composición</h2></div>
+    <div class="chart-wrap"><canvas id="chartComposicion"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Por Canal</h2></div>
+    <div class="chart-wrap"><canvas id="chartCanal"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Por Segmento</h2></div>
+    <div class="chart-wrap"><canvas id="chartSegmento"></canvas></div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>NPS por Motivo de Contacto</h2></div>
+    <div class="chart-wrap"><canvas id="chartMotivo"></canvas></div>
+  </div>
+  <div class="card focus-card">
+    <div class="card-head"><h2>🎯 Dónde está el problema</h2></div>
+    <div id="focus-list" class="focus-list"></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>📋 Tabla detallada por Canal · Segmento · Motivo</h2></div>
+  <table id="tablaDetalle" class="table">
+    <thead><tr><th>Dimensión</th><th>Valor</th><th>NPS</th><th>% Promotores</th><th>% Pasivos</th><th>% Detractores</th><th>Encuestas</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<section class="card ia-card">
+  <div class="card-head">
+    <h2>🤖 Clasificación de comentarios con IA (Gemini)</h2>
+    <span class="badge">validado con muestreo manual</span>
+  </div>
+  <div class="ia-grid">
+    <div>
+      <h3>Sentimiento</h3>
+      <div class="chart-wrap small"><canvas id="chartSentimiento"></canvas></div>
+    </div>
+    <div>
+      <h3>Top dolores de detractores</h3>
+      <table id="tablaDolores" class="table compact">
+        <thead><tr><th>Categoría</th><th>Subcategoría</th><th>#</th><th>Ejemplo</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="ia-meta">
+    <span>Modelo: <b>gemini-3.5-flash</b></span>
+    <span>Validación: <b>n=120</b> · Concordancia: <b id="ia-acc">—</b></span>
+    <span>Kappa: <b id="ia-kappa">—</b></span>
+  </div>
+</section>
+
+<footer class="footer">
+  <span>Datos ficticios · Prueba técnica Analista de Datos Experiencia del Cliente</span>
+  <span>Actualizado: <b id="fecha-act">—</b></span>
+</footer>
+<!-- Chat flotante -->
+<div id="chat-widget">
+  <button id="chat-toggle" class="chat-toggle">💬</button>
+  <div id="chat-panel" class="chat-panel hidden">
+    <div class="chat-header">
+      <span>Asistente NPS · Pregunta sobre los datos</span>
+      <button id="chat-close" class="chat-close">✕</button>
+    </div>
+    <div id="chat-messages" class="chat-messages"></div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" type="text" placeholder="Ej: ¿Cuál es la región con peor NPS?" autocomplete="off" />
+      <button type="submit">Enviar</button>
+    </form>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

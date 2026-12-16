@@ -1,0 +1,25 @@
+# Entorno y secretos
+.env
+*.env
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Datos locales pesados (opcional, puedes dejar el xlsx si quieres)
+# data/*.xlsx
+
+# Muestras y archivos temporales
+muestra_*.csv
+muestra_*.xlsx
+*.log
+
+# Sistema
+.DS_Store
+Thumbs.db
